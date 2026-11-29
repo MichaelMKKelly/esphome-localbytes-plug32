@@ -23,7 +23,7 @@ esp32:
   framework:
     type: esp-idf
 
-# hlw8032 with a power factor tolerance; see components/hlw8032.patch.
+# hlw8032 with component form https://github.com/esphome/esphome/pull/23463
 external_components:
   - source: github://pr#23463
     components: [hlw8032]
