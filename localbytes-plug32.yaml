@@ -23,12 +23,12 @@ esp32:
   framework:
     type: esp-idf
 
-# hlw8032 with a power factor tolerance; see components/hlw8032.patch.
-external_components:
-  - source:
-      type: local
-      path: components
-    components: [hlw8032]
+## hlw8032 with a power factor tolerance; see components/hlw8032.patch.
+#external_components:
+#  - source:
+#      type: local
+#      path: components
+#    components: [hlw8032]
 
 factory_reset:
 
