@@ -25,10 +25,9 @@ esp32:
 
 # hlw8032 with a power factor tolerance; see components/hlw8032.patch.
 external_components:
-  - source:
-      type: local
-      path: components
+  - source: github://pr#23463
     components: [hlw8032]
+    refresh: 0s
 
 factory_reset:
 
