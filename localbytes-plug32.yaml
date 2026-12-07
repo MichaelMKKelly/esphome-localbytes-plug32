@@ -20,12 +20,12 @@ esp32:
   framework:
     type: esp-idf
 
-external_components:
-  - source:
-      type: local
-      path: components
-    components:
-     - hlw8032 # ESPHome@dev + components/hlw8032.patch
+#external_components:
+#  - source:
+#      type: local
+#      path: components
+#    components:
+#     - hlw8032 # ESPHome@dev + components/hlw8032.patch
 
 factory_reset:
   resets_required: 7
