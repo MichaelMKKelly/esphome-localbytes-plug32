@@ -33,6 +33,10 @@ Connect to the hotspot the plug creates (`localbytes-plug32-` followed by the la
 
 The Plug32 doesn't need calibrating. If it reads consistently high or low against a meter you trust, adjust **Voltage Divider** (default 2.0) or **Current Resistor** (default 1.0 mΩ) from Home Assistant or the plug's web page.
 
+For factory calibration, an unprovisioned plug looks for the `LOCALBYTES_230` Wi-Fi network after boot. With a 230 V supply and a 94.464 W reference load connected, press the button while the Wi-Fi LED flashes rapidly. Calibration turns the relay on while measuring and off afterward. A steady Wi-Fi LED indicates a pass, both LEDs indicate a warning, and a flashing relay LED indicates failure. Values are written only after a pass or warning; a storage error is reported as a failure and may leave partially saved values.
+
+The `calibrate` API action also accepts a reference voltage and power for manual calibration. It turns the relay off after measurement; use a known load and check the ESPHome logs for the result.
+
 ## Licence
 
 The `hlw8032` component in `components/` is ESPHome's own, taken from the `dev` branch of [esphome/esphome](https://github.com/esphome/esphome), with our changes in `components/hlw8032.patch`.
