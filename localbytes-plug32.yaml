@@ -28,6 +28,15 @@ esp32:
     type: esp-idf
 
 globals:
+  - id: jig_found
+    type: bool
+    initial_value: 'false'
+  - id: jig_scanning
+    type: bool
+    initial_value: 'false'
+  - id: jig_scan_received
+    type: bool
+    initial_value: 'false'
   - id: factory_cal_armed
     type: bool
     initial_value: 'false'
@@ -63,10 +72,6 @@ external_components:
       path: components
     components:
       - hlw8032 # ESPHome@dev + components/hlw8032.patch
-      - factory_jig
-
-factory_jig:
-  id: jig_scanner
 
 factory_reset:
   resets_required: 7
@@ -318,6 +323,23 @@ switch:
       sorting_weight: 20
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
+
+text_sensor:
+  - platform: wifi_info
+    scan_results:
+      id: jig_scan_results
+      internal: true
+      on_value:
+        - lambda: |-
+            if (!id(jig_scanning)) return;
+            id(jig_scan_received) = true;
+            // The text state is truncated; inspect the full scan results instead.
+            for (const auto &result : esphome::wifi::global_wifi_component->get_scan_result()) {
+              if (result.get_ssid() == "LOCALBYTES_230") {
+                id(jig_found) = true;
+                break;
+              }
+            }
 
 sensor:
   - platform: wifi_signal
@@ -605,13 +627,15 @@ script:
             lambda: return esphome::wifi::global_wifi_component->has_sta();
           then:
             - script.stop: factory_calibrate
-      - lambda: id(jig_scanner).reset();
+      - lambda: |-
+          id(jig_found) = false;
+          id(jig_scanning) = true;
       - repeat:
           count: 12
           then:
             - if:
                 condition:
-                  lambda: return !id(jig_scanner).found();
+                  lambda: return !id(jig_found);
                 then:
                   - if:
                       condition:
@@ -619,18 +643,20 @@ script:
                       then:
                         - script.stop: factory_calibrate
                   - lambda: |-
-                      id(jig_scanner).request_scan();
+                      id(jig_scan_received) = false;
+                      esphome::wifi::global_wifi_component->start_scanning();
                   - delay: 10s
                   - if:
                       condition:
-                        lambda: return !id(jig_scanner).received_results();
+                        lambda: return !id(jig_scan_received);
                       then:
                         - logger.log:
                             level: WARN
                             format: "Factory jig scan returned no results or was interrupted"
+      - lambda: id(jig_scanning) = false;
       - if:
           condition:
-            lambda: return id(jig_scanner).found() && !esphome::wifi::global_wifi_component->has_sta();
+            lambda: return id(jig_found) && !esphome::wifi::global_wifi_component->has_sta();
           then:
             - lambda: id(factory_cal_waiting) = true;
             - repeat:
@@ -668,7 +694,9 @@ script:
 
   - id: factory_calibration_cleanup
     then:
-      - lambda: id(factory_cal_waiting) = false;
+      - lambda: |-
+          id(jig_scanning) = false;
+          id(factory_cal_waiting) = false;
       - if:
           condition:
             wifi.connected:

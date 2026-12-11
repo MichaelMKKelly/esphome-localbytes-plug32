@@ -23,72 +23,47 @@ def compile_and_run(source, include_dir):
 
 class FactoryCalibrationTest(unittest.TestCase):
     def test_jig_scanner_observes_full_results(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            include_dir = Path(tmp)
-            wifi_dir = include_dir / "esphome/components/wifi"
-            core_dir = include_dir / "esphome/core"
-            wifi_dir.mkdir(parents=True)
-            core_dir.mkdir(parents=True)
-            (core_dir / "component.h").write_text("""
-#pragma once
-namespace esphome {
-namespace setup_priority { constexpr float AFTER_WIFI = 200.0f; }
-class Component {
- public:
-  virtual ~Component() = default;
-  virtual void setup() {}
-  virtual float get_setup_priority() const { return 0; }
-};
-}
-""")
-            (wifi_dir / "wifi_component.h").write_text("""
-#pragma once
+        yaml = (ROOT / "localbytes-plug32.yaml").read_text()
+        scan = yaml.split("    scan_results:\n", 1)[1]
+        scan = scan.split("- lambda: |-", 1)[1].split("\nsensor:\n", 1)[0]
+        scan = textwrap.dedent(scan)
+        compile_and_run(f"""
+#include <cassert>
 #include <string>
 #include <vector>
-namespace esphome::wifi {
-template<typename T> using wifi_scan_vector_t = std::vector<T>;
-struct WiFiScanResult {
+#define id(x) x
+namespace esphome::wifi {{
+struct WiFiScanResult {{
   std::string ssid;
-  std::string get_ssid() const { return ssid; }
-};
-class WiFiScanResultsListener {
- public:
-  virtual ~WiFiScanResultsListener() = default;
-  virtual void on_wifi_scan_results(const wifi_scan_vector_t<WiFiScanResult> &) = 0;
-};
-struct WiFiComponent {
-  WiFiScanResultsListener *listener = nullptr;
-  int scans = 0;
-  void add_scan_results_listener(WiFiScanResultsListener *value) { listener = value; }
-  void start_scanning() { scans++; }
-};
+  std::string get_ssid() const {{ return ssid; }}
+}};
+struct WiFiComponent {{
+  std::vector<WiFiScanResult> results;
+  const std::vector<WiFiScanResult> &get_scan_result() const {{ return results; }}
+}};
 inline WiFiComponent *global_wifi_component;
-}
-""")
-            header = ROOT / "components/factory_jig/factory_jig.h"
-            compile_and_run(f"""
-#include <cassert>
-#include "{header}"
+}}
+bool jig_scanning = false, jig_scan_received = false, jig_found = false;
+void on_scan() {{
+{scan}
+}}
 int main() {{
   esphome::wifi::WiFiComponent wifi;
   esphome::wifi::global_wifi_component = &wifi;
-  esphome::factory_jig::FactoryJig scanner;
-  scanner.setup();
-  assert(wifi.listener == &scanner);
-  scanner.request_scan();
-  assert(wifi.scans == 1 && !scanner.received_results());
-  esphome::wifi::wifi_scan_vector_t<esphome::wifi::WiFiScanResult> results(25, {{"other"}});
-  wifi.listener->on_wifi_scan_results(results);
-  assert(scanner.received_results() && !scanner.found());
-  scanner.request_scan();
-  assert(!scanner.received_results());
-  results.push_back({{"LOCALBYTES_230"}});
-  wifi.listener->on_wifi_scan_results(results);
-  assert(scanner.received_results() && scanner.found());
-  scanner.reset();
-  assert(!scanner.found());
+  wifi.results.assign(25, {{"other"}});
+  wifi.results.push_back({{"LOCALBYTES_230"}});
+  on_scan();
+  assert(!jig_scan_received && !jig_found);
+  jig_scanning = true;
+  wifi.results.pop_back();
+  on_scan();
+  assert(jig_scan_received && !jig_found);
+  jig_scan_received = false;
+  wifi.results.push_back({{"LOCALBYTES_230"}});
+  on_scan();
+  assert(jig_scan_received && jig_found);
 }}
-""", include_dir)
+""", ROOT)
 
     def test_calculation_rejects_bad_samples_and_values(self):
         yaml = (ROOT / "localbytes-plug32.yaml").read_text()
